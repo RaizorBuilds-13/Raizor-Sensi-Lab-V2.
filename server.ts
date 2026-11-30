@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 
@@ -177,10 +178,19 @@ async function startServer() {
     });
   });
 
+  const httpServer = http.createServer(app);
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: hmrEnabled ? { server: httpServer } : false,
+        ws: { server: httpServer },
+        watch: hmrEnabled ? {} : null,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -192,7 +202,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`RAIZOR SENSI LAB V2 server listening on port ${PORT}`);
   });
 }
