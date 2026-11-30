@@ -1,0 +1,409 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'chandulayashan446@gmail.com' ||
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'isPremium', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'isPremium', 'activeDeviceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyString(data.email, 254)
+        && isNonEmptyString(data.displayName, 80)
+        && data.role in ['user', 'admin']
+        && data.isPremium is bool
+        && (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrand(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'country', 'tier', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'country', 'tier', 'isActive', 'updatedAt'])
+        && isValidId(data.id)
+        && isNonEmptyString(data.name, 64)
+        && isNonEmptyString(data.slug, 64)
+        && data.slug.matches('^[a-z0-9\\-]+$')
+        && isNonEmptyString(data.country, 64)
+        && data.tier in ['flagship', 'mainstream', 'regional']
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll([
+          'id', 'brandId', 'brandName', 'modelName', 'modelCode', 'platform',
+          'processor', 'ramGb', 'screenInches', 'widthPx', 'heightPx',
+          'defaultDpi', 'maxRefreshRateHz', 'isVerified', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'brandId', 'brandName', 'modelName', 'modelCode', 'platform',
+          'processor', 'gpu', 'ramGb', 'screenInches', 'widthPx', 'heightPx',
+          'defaultDpi', 'maxRefreshRateHz', 'touchSamplingHz', 'isVerified', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.brandId)
+        && isNonEmptyString(data.brandName, 64)
+        && isNonEmptyString(data.modelName, 100)
+        && isNonEmptyString(data.modelCode, 64)
+        && data.platform in ['android', 'ios']
+        && isNonEmptyString(data.processor, 100)
+        && (!('gpu' in data) || isNonEmptyString(data.gpu, 100))
+        && data.ramGb is number && data.ramGb >= 1 && data.ramGb <= 64
+        && data.screenInches is number && data.screenInches >= 3 && data.screenInches <= 20
+        && data.widthPx is number && data.widthPx >= 320 && data.widthPx <= 6000
+        && data.heightPx is number && data.heightPx >= 320 && data.heightPx <= 6000
+        && data.defaultDpi is number && data.defaultDpi >= 120 && data.defaultDpi <= 1200
+        && data.maxRefreshRateHz is number && data.maxRefreshRateHz >= 30 && data.maxRefreshRateHz <= 240
+        && (!('touchSamplingHz' in data) || (data.touchSamplingHz is number && data.touchSamplingHz >= 60 && data.touchSamplingHz <= 1000))
+        && data.isVerified is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'brandName', 'modelName', 'platform', 'osVersion',
+          'detectionSource', 'screenWidth', 'screenHeight', 'devicePixelRatio',
+          'measuredRefreshRateHz', 'isUnknownDevice', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'matchedDeviceId', 'brandName', 'modelName', 'platform', 'osVersion',
+          'detectionSource', 'screenWidth', 'screenHeight', 'devicePixelRatio',
+          'measuredRefreshRateHz', 'ramGb', 'processor', 'isUnknownDevice', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && (!('matchedDeviceId' in data) || (data.matchedDeviceId is string && data.matchedDeviceId.size() <= 128))
+        && isNonEmptyString(data.brandName, 64)
+        && isNonEmptyString(data.modelName, 100)
+        && data.platform in ['android', 'ios', 'web']
+        && isNonEmptyString(data.osVersion, 64)
+        && data.detectionSource in ['detected', 'user_provided', 'estimated']
+        && data.screenWidth is number && data.screenWidth >= 200 && data.screenWidth <= 6000
+        && data.screenHeight is number && data.screenHeight >= 200 && data.screenHeight <= 6000
+        && data.devicePixelRatio is number && data.devicePixelRatio >= 0.5 && data.devicePixelRatio <= 6
+        && data.measuredRefreshRateHz is number && data.measuredRefreshRateHz >= 30 && data.measuredRefreshRateHz <= 240
+        && (!('ramGb' in data) || (data.ramGb is number && data.ramGb >= 1 && data.ramGb <= 64))
+        && (!('processor' in data) || isNonEmptyString(data.processor, 100))
+        && data.isUnknownDevice is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSensitivityProfile(data) {
+      return data.keys().hasAll(['code', 'name', 'playstyle', 'gameVersion', 'isPremiumOnly', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'name', 'playstyle', 'gameVersion', 'isPremiumOnly', 'isActive', 'generalBias', 'redDotBias', 'scopeBias', 'fireButtonBias', 'updatedAt'])
+        && isNonEmptyString(data.code, 64)
+        && data.code.matches('^[a-z0-9_\\-]+$')
+        && isNonEmptyString(data.name, 80)
+        && isNonEmptyString(data.playstyle, 120)
+        && isNonEmptyString(data.gameVersion, 24)
+        && data.isPremiumOnly is bool
+        && data.isActive is bool
+        && (!('generalBias' in data) || data.generalBias is number)
+        && (!('redDotBias' in data) || data.redDotBias is number)
+        && (!('scopeBias' in data) || data.scopeBias is number)
+        && (!('fireButtonBias' in data) || data.fireButtonBias is number)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalibrationSession(data) {
+      return data.keys().hasAll([
+          'userId', 'deviceProfileId', 'sensProfileCode',
+          'overshooting', 'undershooting', 'aimStability', 'dragConsistency',
+          'redDotControl', 'closeRangeScore', 'longRangeScore',
+          'generalDelta', 'redDotDelta', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'deviceProfileId', 'sensProfileCode',
+          'overshooting', 'undershooting', 'aimStability', 'dragConsistency',
+          'redDotControl', 'closeRangeScore', 'longRangeScore',
+          'generalDelta', 'redDotDelta', 'scope2xDelta', 'scope4xDelta', 'sniperDelta', 'dpiDelta',
+          'notes', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && isValidId(data.deviceProfileId)
+        && isNonEmptyString(data.sensProfileCode, 64)
+        && data.overshooting is number && data.overshooting >= 0 && data.overshooting <= 10
+        && data.undershooting is number && data.undershooting >= 0 && data.undershooting <= 10
+        && data.aimStability is number && data.aimStability >= 0 && data.aimStability <= 10
+        && data.dragConsistency is number && data.dragConsistency >= 0 && data.dragConsistency <= 10
+        && data.redDotControl is number && data.redDotControl >= 0 && data.redDotControl <= 10
+        && data.closeRangeScore is number && data.closeRangeScore >= 0 && data.closeRangeScore <= 10
+        && data.longRangeScore is number && data.longRangeScore >= 0 && data.longRangeScore <= 10
+        && data.generalDelta is number && data.generalDelta >= -50 && data.generalDelta <= 50
+        && data.redDotDelta is number && data.redDotDelta >= -50 && data.redDotDelta <= 50
+        && (!('scope2xDelta' in data) || (data.scope2xDelta is number && data.scope2xDelta >= -50 && data.scope2xDelta <= 50))
+        && (!('scope4xDelta' in data) || (data.scope4xDelta is number && data.scope4xDelta >= -50 && data.scope4xDelta <= 50))
+        && (!('sniperDelta' in data) || (data.sniperDelta is number && data.sniperDelta >= -50 && data.sniperDelta <= 50))
+        && (!('dpiDelta' in data) || (data.dpiDelta is number && data.dpiDelta >= -200 && data.dpiDelta <= 200))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConfigurationHistory(data) {
+      return data.keys().hasAll([
+          'userId', 'deviceLabel', 'profileCode', 'profileName', 'gameVersion',
+          'versionNumber', 'general', 'redDot', 'scope2x', 'scope4x',
+          'sniperScope', 'freeCamera', 'fireButtonSize', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'deviceProfileId', 'deviceLabel', 'profileCode', 'profileName', 'gameVersion',
+          'versionNumber', 'general', 'redDot', 'scope2x', 'scope4x',
+          'sniperScope', 'freeCamera', 'fireButtonSize', 'recommendedDpi', 'source', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && (!('deviceProfileId' in data) || isValidId(data.deviceProfileId))
+        && isNonEmptyString(data.deviceLabel, 120)
+        && isNonEmptyString(data.profileCode, 64)
+        && isNonEmptyString(data.profileName, 80)
+        && isNonEmptyString(data.gameVersion, 24)
+        && data.versionNumber is number && data.versionNumber >= 1 && data.versionNumber <= 10000
+        && data.general is number && data.general >= 0 && data.general <= 200
+        && data.redDot is number && data.redDot >= 0 && data.redDot <= 200
+        && data.scope2x is number && data.scope2x >= 0 && data.scope2x <= 200
+        && data.scope4x is number && data.scope4x >= 0 && data.scope4x <= 200
+        && data.sniperScope is number && data.sniperScope >= 0 && data.sniperScope <= 200
+        && data.freeCamera is number && data.freeCamera >= 0 && data.freeCamera <= 200
+        && data.fireButtonSize is number && data.fireButtonSize >= 10 && data.fireButtonSize <= 100
+        && (!('recommendedDpi' in data) || data.recommendedDpi == null || (data.recommendedDpi is number && data.recommendedDpi >= 120 && data.recommendedDpi <= 1200))
+        && data.source in ['engine', 'calibrated', 'manual']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['userId', 'platform', 'productId', 'storeTransactionId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'platform', 'productId', 'storeTransactionId', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.platform in ['android_play', 'ios_appstore', 'web_checkout']
+        && isNonEmptyString(data.productId, 80)
+        && isNonEmptyString(data.storeTransactionId, 160)
+        && data.status in ['pending_verification', 'verified', 'rejected', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppVersion(data) {
+      return data.keys().hasAll(['appVersion', 'gamePatch', 'minSens', 'maxSens', 'maxSafeDpi', 'releaseNotes', 'isCurrent', 'publishedAt'])
+        && data.keys().hasOnly(['appVersion', 'gamePatch', 'minSens', 'maxSens', 'maxSafeDpi', 'releaseNotes', 'isCurrent', 'publishedAt'])
+        && isNonEmptyString(data.appVersion, 32)
+        && isNonEmptyString(data.gamePatch, 24)
+        && data.minSens is number && data.minSens >= 0 && data.minSens <= 100
+        && data.maxSens is number && data.maxSens >= 100 && data.maxSens <= 200
+        && data.maxSafeDpi is number && data.maxSafeDpi >= 320 && data.maxSafeDpi <= 1000
+        && isNonEmptyString(data.releaseNotes, 400)
+        && data.isCurrent is bool
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isNonEmptyString(data.email, 254)
+        && isNonEmptyString(data.displayName, 80)
+        && isNonEmptyString(data.grantedBy, 128)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // PII isolated: strictly owner or admin
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'user'
+        && incoming().isPremium == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().isPremium == existing().isPremium
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeDeviceId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Public catalog collections, admin-only write
+    match /brands/{brandId} {
+      allow get: if isValidId(brandId);
+      allow list: if true;
+      allow create: if isValidId(brandId) && isAdmin() && isValidBrand(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(brandId) && isAdmin() && isValidBrand(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isValidId(brandId) && isAdmin();
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if true;
+      allow create: if isValidId(deviceId)
+        && isAdmin()
+        && isValidDevice(incoming())
+        && incoming().updatedAt == request.time
+        && (exists(/databases/$(database)/documents/brands/$(incoming().brandId)) || existsAfter(/databases/$(database)/documents/brands/$(incoming().brandId)));
+      allow update: if isValidId(deviceId)
+        && isAdmin()
+        && isValidDevice(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    match /sensitivityProfiles/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if true;
+      allow create: if isValidId(profileId) && isAdmin() && isValidSensitivityProfile(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(profileId) && isAdmin() && isValidSensitivityProfile(incoming()) && incoming().code == existing().code && incoming().updatedAt == request.time;
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /appVersions/{versionId} {
+      allow get: if isValidId(versionId);
+      allow list: if true;
+      allow create: if isValidId(versionId) && isAdmin() && isValidAppVersion(incoming()) && incoming().publishedAt == request.time;
+      allow update: if isValidId(versionId) && isAdmin() && isValidAppVersion(incoming()) && incoming().publishedAt == request.time;
+      allow delete: if isValidId(versionId) && isAdmin();
+    }
+
+    // Owner-isolated user collections
+    match /deviceProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(profileId)
+        && isVerifiedUser()
+        && isValidDeviceProfile(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(profileId)
+        && isVerifiedUser()
+        && isValidDeviceProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'matchedDeviceId', 'brandName', 'modelName', 'osVersion',
+              'detectionSource', 'ramGb', 'processor', 'isUnknownDevice', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(profileId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /calibrationSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidCalibrationSession(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(sessionId) && isAdmin() && isValidCalibrationSession(incoming()) && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(sessionId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /configurationHistory/{configId} {
+      allow get: if isValidId(configId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(configId)
+        && isVerifiedUser()
+        && isValidConfigurationHistory(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(configId) && isAdmin() && isValidConfigurationHistory(incoming()) && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(configId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Purchases: users may only submit pending_verification; admins/server verify
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(purchaseId)
+        && isVerifiedUser()
+        && isValidPurchase(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending_verification'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(purchaseId)
+        && isAdmin()
+        && isValidPurchase(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'refunded';
+      allow delete: if isValidId(purchaseId) && isAdmin();
+    }
+
+    // Admin registry
+    match /adminUsers/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}

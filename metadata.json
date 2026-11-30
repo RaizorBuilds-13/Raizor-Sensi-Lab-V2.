@@ -1,0 +1,6 @@
+{
+  "name": "RAIZOR SENSI LAB V2",
+  "description": "Free Fire OB55 sensitivity, calibration, and DPI optimization platform across Android, iOS, and Web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered RAIZOR SENSI LAB V2 user profile and entitlement summary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "isPremium": { "type": "boolean" },
+        "activeDeviceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "isPremium", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Supported mobile and tablet manufacturer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tier": { "type": "string", "enum": ["flagship", "mainstream", "regional"] },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "country", "tier", "isActive", "updatedAt"]
+    },
+    "Device": {
+      "title": "Device",
+      "description": "Hardware specification record for a smartphone or tablet model.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "modelCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "platform": { "type": "string", "enum": ["android", "ios"] },
+        "processor": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "gpu": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ramGb": { "type": "number" },
+        "screenInches": { "type": "number" },
+        "widthPx": { "type": "number" },
+        "heightPx": { "type": "number" },
+        "defaultDpi": { "type": "number" },
+        "maxRefreshRateHz": { "type": "number" },
+        "touchSamplingHz": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "brandId", "brandName", "modelName", "modelCode", "platform", "processor", "ramGb", "screenInches", "widthPx", "heightPx", "defaultDpi", "maxRefreshRateHz", "isVerified", "updatedAt"]
+    },
+    "DeviceProfile": {
+      "title": "DeviceProfile",
+      "description": "Detected or user-submitted hardware profile including unknown-device matches.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchedDeviceId": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "platform": { "type": "string", "enum": ["android", "ios", "web"] },
+        "osVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "detectionSource": { "type": "string", "enum": ["detected", "user_provided", "estimated"] },
+        "screenWidth": { "type": "number" },
+        "screenHeight": { "type": "number" },
+        "devicePixelRatio": { "type": "number" },
+        "measuredRefreshRateHz": { "type": "number" },
+        "isUnknownDevice": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "brandName", "modelName", "platform", "osVersion", "detectionSource", "screenWidth", "screenHeight", "devicePixelRatio", "measuredRefreshRateHz", "isUnknownDevice", "createdAt", "updatedAt"]
+    },
+    "SensitivityProfile": {
+      "title": "SensitivityProfile",
+      "description": "Free Fire OB55 optimization profile parameters and multipliers.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "playstyle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gameVersion": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "isPremiumOnly": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "playstyle", "gameVersion", "isPremiumOnly", "isActive", "updatedAt"]
+    },
+    "CalibrationSession": {
+      "title": "CalibrationSession",
+      "description": "User-submitted aim calibration feedback and resulting delta adjustments.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceProfileId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sensProfileCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "overshooting": { "type": "number" },
+        "undershooting": { "type": "number" },
+        "aimStability": { "type": "number" },
+        "dragConsistency": { "type": "number" },
+        "redDotControl": { "type": "number" },
+        "closeRangeScore": { "type": "number" },
+        "longRangeScore": { "type": "number" },
+        "generalDelta": { "type": "number" },
+        "redDotDelta": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceProfileId", "sensProfileCode", "overshooting", "undershooting", "aimStability", "dragConsistency", "redDotControl", "closeRangeScore", "longRangeScore", "generalDelta", "redDotDelta", "createdAt"]
+    },
+    "ConfigurationHistory": {
+      "title": "ConfigurationHistory",
+      "description": "Versioned Free Fire OB55 sensitivity and DPI snapshot saved by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "profileCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "profileName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "gameVersion": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "versionNumber": { "type": "number" },
+        "general": { "type": "number" },
+        "redDot": { "type": "number" },
+        "scope2x": { "type": "number" },
+        "scope4x": { "type": "number" },
+        "sniperScope": { "type": "number" },
+        "freeCamera": { "type": "number" },
+        "fireButtonSize": { "type": "number" },
+        "recommendedDpi": { "type": "number" },
+        "source": { "type": "string", "enum": ["engine", "calibrated", "manual"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceLabel", "profileCode", "profileName", "gameVersion", "versionNumber", "general", "redDot", "scope2x", "scope4x", "sniperScope", "freeCamera", "fireButtonSize", "source", "createdAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Commercial one-time purchase verification record linked to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["android_play", "ios_appstore", "web_checkout"] },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "storeTransactionId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending_verification", "verified", "rejected", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "productId", "storeTransactionId", "status", "createdAt", "updatedAt"]
+    },
+    "AppVersion": {
+      "title": "AppVersion",
+      "description": "Managed application and Free Fire patch bounds configuration.",
+      "type": "object",
+      "properties": {
+        "appVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "gamePatch": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "minSens": { "type": "number" },
+        "maxSens": { "type": "number" },
+        "maxSafeDpi": { "type": "number" },
+        "releaseNotes": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "isCurrent": { "type": "boolean" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appVersion", "gamePatch", "minSens", "maxSens", "maxSafeDpi", "releaseNotes", "isCurrent", "publishedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator role registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "grantedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile and entitlement state isolated per owner."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Expandable hardware manufacturer catalog."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "Expandable device hardware specifications database."
+    },
+    "/deviceProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/DeviceProfile" },
+      "description": "User-detected and unknown device profiles."
+    },
+    "/sensitivityProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SensitivityProfile" },
+      "description": "OB55 sensitivity presets and calculation templates."
+    },
+    "/calibrationSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CalibrationSession" },
+      "description": "User calibration feedback sessions."
+    },
+    "/configurationHistory/{configId}": {
+      "schema": { "$ref": "#/entities/ConfigurationHistory" },
+      "description": "Saved sensitivity and DPI configuration snapshots."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Commercial purchase verification records."
+    },
+    "/appVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/AppVersion" },
+      "description": "Managed app and Free Fire patch boundaries."
+    },
+    "/adminUsers/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator RBAC registry."
+    }
+  }
+}
